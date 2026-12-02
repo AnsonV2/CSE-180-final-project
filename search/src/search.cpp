@@ -52,6 +52,9 @@ int main(int argc, char ** argv){
     //spin
     RCLCPP_INFO(logger, "Spinning");
     navigator->Spin(2*M_PI);
+    while(rclcpp::ok() && !navigator->IsTaskComplete()){
+        std::this_thread::sleep_for(100ms);
+    }
 
     RCLCPP_INFO(logger, "Done");
     rclcpp::shutdown();
