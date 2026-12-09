@@ -26,7 +26,7 @@ class DetectorNode(Node):
         # automatically the first time they are needed.
         self.model = YOLO("yolov8n.pt")
 
-        self.confidence_threshold = 0.40
+        self.confidence_threshold = 0.50
         self.minimum_interval = 1.0 / 3.0
         self.last_inference_time = 0.0
 
