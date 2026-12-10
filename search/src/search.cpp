@@ -103,7 +103,7 @@ public:
 private:
     static constexpr double kMergeRadius = 0.6;
     static constexpr size_t kMaxDepthBuffer = 60;
-    static constexpr double kMaxDepthTimeDiffSec = 0.10;
+    static constexpr double kMaxDepthTimeDiffSec = 0.03;
     static constexpr int kMinDetections = 3;
     static constexpr float kMinValidDepth = 0.2f;
     static constexpr float kMaxValidDepth = 25.0f;
@@ -197,13 +197,14 @@ private:
             return false;
         }
 
-        // Sample the upper-torso core (central 30% width, upper-middle height)
-        // to avoid background shelves visible around legs, arms, and head.
-        const double half_w = std::max(1.0, 0.15 * size_x);
+        // Sample the upper chest/shoulders (central 24% width, upper-middle height)
+        // so tables/chairs (~0.8-1.0 m tall) in front of the person don't pull depth forward.
+        const double half_w = std::max(1.0, 0.12 * size_x);
         const int u_min = std::clamp(static_cast<int>(std::floor(center_x - half_w)), 0, width - 1);
         const int u_max = std::clamp(static_cast<int>(std::ceil(center_x + half_w)), 0, width - 1);
-        const int v_min = std::clamp(static_cast<int>(std::floor(center_y - 0.20 * size_y)), 0, height - 1);
-        const int v_max = std::clamp(static_cast<int>(std::ceil(center_y + 0.10 * size_y)), 0, height - 1);
+        const int v_min = std::clamp(static_cast<int>(std::floor(center_y - 0.35 * size_y)), 0, height - 1);
+        const int v_max = std::clamp(
+            std::max(v_min, static_cast<int>(std::ceil(center_y - 0.08 * size_y))), 0, height - 1);
 
         std::vector<float> valid_depths;
         valid_depths.reserve(static_cast<size_t>((u_max - u_min + 1) * (v_max - v_min + 1)));
@@ -221,21 +222,9 @@ private:
             return false;
         }
 
-        // Anchor on the foreground (25th percentile) and drop rays hitting walls behind the torso.
-        std::sort(valid_depths.begin(), valid_depths.end());
-        const float fg_anchor = valid_depths[valid_depths.size() / 4];
-        std::vector<float> fg_depths;
-        fg_depths.reserve(valid_depths.size());
-        for (float d : valid_depths) {
-            if (d <= fg_anchor + 0.45f) {
-                fg_depths.push_back(d);
-            }
-        }
-
-        if (fg_depths.empty()) {
-            return false;
-        }
-        median_depth = fg_depths[fg_depths.size() / 2];
+        const size_t mid = valid_depths.size() / 2;
+        std::nth_element(valid_depths.begin(), valid_depths.begin() + mid, valid_depths.end());
+        median_depth = valid_depths[mid];
         return true;
     }
 
