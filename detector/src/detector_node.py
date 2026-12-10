@@ -26,7 +26,7 @@ class DetectorNode(Node):
         # automatically the first time they are needed.
         self.model = YOLO("yolov8n.pt")
 
-        self.confidence_threshold = 0.40
+        self.confidence_threshold = 0.50
         self.minimum_interval = 1.0 / 3.0
         self.last_inference_time = 0.0
 
@@ -68,8 +68,8 @@ class DetectorNode(Node):
 
             result = self.model.predict(
                 source=image,
-                classes=[0],  # "person" in the pretrained COCO model
                 conf=self.confidence_threshold,
+                agnostic_nms=True,
                 imgsz=640,
                 device="cpu",
                 verbose=False,
@@ -80,10 +80,9 @@ class DetectorNode(Node):
             detections_msg.header = image_msg.header
 
             for box in result.boxes:
-                confidence = float(box.conf.item())
-                if confidence <= self.confidence_threshold:
+                if int(box.cls.item()) != 0:  # COCO class 0 == "person"
                     continue
-
+                confidence = float(box.conf.item())
                 x1, y1, x2, y2 = box.xyxy[0].cpu().tolist()
 
                 detection = Detection2D()
